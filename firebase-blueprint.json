@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "user"] }
+      },
+      "required": ["id", "email", "name"]
+    },
+    "Meeting": {
+      "title": "Meeting",
+      "description": "Meeting recording and transcription data",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "client": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "duration": { "type": "number" },
+        "summary": { "type": "string" },
+        "executiveSummary": { "type": "string" },
+        "technicalMinutes": { "type": "string" },
+        "followUpEmail": { "type": "string" },
+        "sentiment": { "type": "string" },
+        "productivityScore": { "type": "number" },
+        "risks": { "type": "string" },
+        "decisions": { "type": "string" },
+        "notes": { "type": "string" },
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "participantEmails": { "type": "array", "items": { "type": "string" } },
+        "platform": { "type": "string", "enum": ["Meet", "Teams", "In-Person"] },
+        "language": { "type": "string", "enum": ["en", "af"] },
+        "context": { "type": "string" },
+        "dialect": { "type": "string" },
+        "model": { "type": "string" },
+        "transcript": { "type": "string" },
+        "transcriptSegments": { "type": "array", "items": { "$ref": "TranscriptSegment" } },
+        "actionItems": { "type": "array", "items": { "$ref": "ActionItem" } },
+        "status": { "type": "string", "enum": ["processing", "completed", "failed"] },
+        "tags": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["id", "userId", "title", "date", "status"]
+    },
+    "TranscriptSegment": {
+      "title": "TranscriptSegment",
+      "description": "A segment of the transcript with speaker info",
+      "type": "object",
+      "properties": {
+        "speaker": { "type": "string" },
+        "text": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "confidence": { "type": "string", "enum": ["High", "Medium", "Low"] }
+      }
+    },
+    "ActionItem": {
+      "title": "ActionItem",
+      "description": "An action item identified in the meeting",
+      "type": "object",
+      "properties": {
+        "task": { "type": "string" },
+        "assignee": { "type": "string" },
+        "dueDate": { "type": "string" }
+      }
+    },
+    "Tag": {
+      "title": "Tag",
+      "description": "User-defined tags for organizing meetings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "color": { "type": "string" }
+      },
+      "required": ["id", "userId", "name", "color"]
+    },
+    "Template": {
+      "title": "Template",
+      "description": "Meeting templates for recurring meetings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "platform": { "type": "string" },
+        "language": { "type": "string" },
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "participantEmails": { "type": "array", "items": { "type": "string" } },
+        "context": { "type": "string" },
+        "dialect": { "type": "string" },
+        "model": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["id", "userId", "name"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/meetings/{meetingId}": {
+      "schema": "Meeting",
+      "description": "Meeting data"
+    },
+    "/tags/{tagId}": {
+      "schema": "Tag",
+      "description": "User tags"
+    },
+    "/templates/{templateId}": {
+      "schema": "Template",
+      "description": "Meeting templates"
+    }
+  }
+}

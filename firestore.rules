@@ -1,0 +1,177 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId
+    // Fields:
+    //   - id: string (required)
+    //   - email: string (required, email format)
+    //   - name: string (required)
+    //   - role: string (enum: ['admin', 'user'])
+    //
+    // Collection: meetings
+    // Document ID: meetingId
+    // Fields:
+    //   - id: string (required)
+    //   - userId: string (required, owner)
+    //   - title: string (required, max 200 chars)
+    //   - client: string (optional)
+    //   - date: string (required, ISO 8601)
+    //   - duration: number (optional)
+    //   - summary: string (optional)
+    //   - executiveSummary: string (optional)
+    //   - technicalMinutes: string (optional)
+    //   - followUpEmail: string (optional)
+    //   - sentiment: string (optional)
+    //   - productivityScore: number (optional)
+    //   - risks: string (optional)
+    //   - decisions: string (optional)
+    //   - notes: string (optional)
+    //   - participants: list (optional)
+    //   - participantEmails: list (optional)
+    //   - platform: string (enum: ['Meet', 'Teams', 'In-Person'])
+    //   - language: string (enum: ['en', 'af'])
+    //   - context: string (optional)
+    //   - dialect: string (optional)
+    //   - model: string (optional)
+    //   - transcript: string (optional)
+    //   - transcriptSegments: list (optional)
+    //   - actionItems: list (optional)
+    //   - status: string (enum: ['processing', 'completed', 'failed'])
+    //   - tags: list (optional)
+    //   - isPublished: bool (optional)
+    //
+    // Collection: tags
+    // Document ID: tagId
+    // Fields:
+    //   - id: string (required)
+    //   - userId: string (required, owner)
+    //   - name: string (required, max 50 chars)
+    //   - color: string (required, hex format)
+    //
+    // Collection: templates
+    // Document ID: templateId
+    // Fields:
+    //   - id: string (required)
+    //   - userId: string (required, owner)
+    //   - name: string (required, max 100 chars)
+    //   ... other meeting fields (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "jndbr111@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.id is string && data.id.size() > 0 &&
+             data.email is string && isValidEmail(data.email) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             (!('role' in data) || data.role in ['admin', 'user']);
+    }
+
+    function isValidMeeting(data) {
+      return data.id is string && data.id.size() > 0 &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 500 &&
+             data.date is string && isValidDateString(data.date) &&
+             data.status in ['processing', 'completed', 'failed'] &&
+             (!('platform' in data) || data.platform in ['Meet', 'Teams', 'In-Person']) &&
+             (!('language' in data) || data.language in ['en', 'af']) &&
+             (!('duration' in data) || data.duration is number) &&
+             (!('productivityScore' in data) || data.productivityScore is number) &&
+             (!('participants' in data) || data.participants is list) &&
+             (!('participantEmails' in data) || data.participantEmails is list) &&
+             (!('tags' in data) || data.tags is list) &&
+             (!('transcriptSegments' in data) || data.transcriptSegments is list) &&
+             (!('actionItems' in data) || data.actionItems is list) &&
+             (!('isPublished' in data) || data.isPublished is bool);
+    }
+
+    function isValidTag(data) {
+      return data.id is string && data.id.size() > 0 &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.color is string && data.color.matches("^#[0-9a-fA-F]{6}$");
+    }
+
+    function isValidTemplate(data) {
+      return data.id is string && data.id.size() > 0 &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 200;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'user' || isAdmin());
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /meetings/{meetingId} {
+      allow read: if isDocOwner() || isAdmin() || resource.data.isPublished == true;
+      allow create: if isAuthenticated() && isValidMeeting(request.resource.data);
+      allow update: if isDocOwner() && isValidMeeting(request.resource.data) && areImmutableFieldsUnchanged(['id', 'userId', 'date']);
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /tags/{tagId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidTag(request.resource.data);
+      allow update: if isDocOwner() && isValidTag(request.resource.data) && areImmutableFieldsUnchanged(['id', 'userId']);
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /templates/{templateId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidTemplate(request.resource.data);
+      allow update: if isDocOwner() && isValidTemplate(request.resource.data) && areImmutableFieldsUnchanged(['id', 'userId']);
+      allow delete: if isDocOwner() || isAdmin();
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Multitel AI Meeting Assistant",
+  "description": "A comprehensive meeting assistant for Multitel featuring AI-powered transcription (English/Afrikaans), sentiment analysis, executive summaries, action item tracking, search grounding, and text-to-speech.",
+  "requestFramePermissions": [
+    "microphone",
+    "camera",
+    "geolocation"
+  ]
+}
